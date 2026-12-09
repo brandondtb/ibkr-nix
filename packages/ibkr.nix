@@ -182,22 +182,35 @@ in
       export QT_QPA_PLATFORM=xcb
 
       ${optionalString gpuWorkarounds ''
-      # libglvnd inside the FHS env only sees mesa's EGL ICD (the host
-      # driver's lives under /run/opengl-driver/share, which glvnd does not
-      # scan), so EGL silently falls back to software rendering on NVIDIA.
-      export __EGL_VENDOR_LIBRARY_DIRS=/run/opengl-driver/share/glvnd/egl_vendor.d:/usr/share/glvnd/egl_vendor.d
+        # libglvnd inside the FHS env only sees mesa's EGL ICD (the host
+        # driver's lives under /run/opengl-driver/share, which glvnd does not
+        # scan), so EGL silently falls back to software rendering on NVIDIA.
+        export __EGL_VENDOR_LIBRARY_DIRS=/run/opengl-driver/share/glvnd/egl_vendor.d:/usr/share/glvnd/egl_vendor.d
 
-      # Qt's default xcb GL integration is GLX, which is fragile on XWayland:
-      # glvnd picks the nvidia GLX vendor first on hybrid GPU systems, and
-      # when that vendor lib is broken (e.g. userspace rebuilt against a
-      # newer driver than the loaded kernel module, pre-reboot) GLX context
-      # creation fails outright -- the app shows the login window, then dies
-      # with "Failed to create RHI". EGL's vendor-dir override above covers
-      # both nvidia and mesa ICDs, so sidestep GLX entirely.
-      export QT_XCB_GL_INTEGRATION=xcb_egl
+        # Qt's default xcb GL integration is GLX, which is fragile on XWayland:
+        # glvnd picks the nvidia GLX vendor first on hybrid GPU systems, and
+        # when that vendor lib is broken (e.g. userspace rebuilt against a
+        # newer driver than the loaded kernel module, pre-reboot) GLX context
+        # creation fails outright -- the app shows the login window, then dies
+        # with "Failed to create RHI". EGL's vendor-dir override above covers
+        # both nvidia and mesa ICDs, so sidestep GLX entirely.
+        export QT_XCB_GL_INTEGRATION=xcb_egl
       ''}
 
       export QTWEBENGINE_DISABLE_SANDBOX=1
+
+      # Qt Quick's default threaded render loop relies on VSync swap pacing,
+      # which stutters and slows refresh over XWayland + xcb_egl.
+      export QSG_RENDER_LOOP="''${QSG_RENDER_LOOP:-basic}"
+
+      # QtWebEngine's bundled Chromium blocklists newer Linux GPUs/Mesa
+      # drivers by default, falling back to software rasterization.
+      # Skip --enable-zero-copy on NVIDIA where it can cause blank views.
+      WEBENGINE_FLAGS="--ignore-gpu-blocklist --enable-gpu-rasterization"
+      if [ ! -e /dev/nvidia0 ]; then
+        WEBENGINE_FLAGS="$WEBENGINE_FLAGS --enable-zero-copy"
+      fi
+      export QTWEBENGINE_CHROMIUM_FLAGS="''${QTWEBENGINE_CHROMIUM_FLAGS:+$QTWEBENGINE_CHROMIUM_FLAGS }$WEBENGINE_FLAGS"
 
       # The install4j launcher hardcodes verbose Qt debug logging routed
       # through java.util.logging. _JAVA_OPTIONS is applied after the command

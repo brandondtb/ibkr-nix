@@ -67,6 +67,18 @@ recover by running `ibkr-desktop-install` again.
   fail outright); the launcher points glvnd's EGL vendor dir at the host
   driver and forces Qt's xcb-EGL integration. Both cover nvidia and mesa.
   Disable via `programs.ibkr.desktop.gpuWorkarounds = false` if unwanted.
+- **Qt Quick render loop and QtWebEngine GPU flags.** Under XWayland +
+  `xcb_egl`, Qt Quick's default `threaded` render loop can lose VSync pacing
+  and stutter, so the launcher defaults to `QSG_RENDER_LOOP=basic` (override
+  via env if desired). It also passes `--ignore-gpu-blocklist` and
+  `--enable-gpu-rasterization` (plus `--enable-zero-copy` on non-NVIDIA
+  systems) to QtWebEngine so embedded charts don't fall back to software
+  rasterization.
+- **JVM GC tuning (`~/ntws/ntws.vmoptions`).** IBKR Desktop defaults to
+  `-XX:+UseParallelGC` (stop-the-world) and `-Xmx3g`, which can cause
+  periodic UI stutters. On the bundled Java 25 JRE, replacing
+  `-XX:+UseParallelGC` with `-XX:+UseZGC` and placing `-Xmx6g` below
+  `### keep on update` noticeably reduces frame hitches.
 - **Source Sans 3.** The IBKR Desktop installer bundles only Regular and
   Semibold of its UI font; every other style resolves through fontconfig.
   The launcher injects a `FONTCONFIG_FILE` that layers the full family (by
